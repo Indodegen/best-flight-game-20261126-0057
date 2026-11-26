@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Senja — Golden Hour Flight: Airbus A320</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #f2a45e;
+    font-family: Arial, Helvetica, sans-serif; color: #fff; }
+  #stage { position: fixed; inset: 0; }
+  #gl, #overlay { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #overlay { pointer-events: none; }
+  /* Touch joystick, bottom left */
+  .joy { position: absolute; bottom: 56px; left: 24px; width: 132px; height: 132px;
+    background: rgba(255,255,255,0.16); border: 2px solid rgba(255,255,255,0.45);
+    border-radius: 50%; touch-action: none; }
+  .joy-knob { width: 48px; height: 48px; background: #fff; border-radius: 50%;
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    box-shadow: 0 2px 10px rgba(0,0,0,0.4); }
+  /* Throttle slider, right */
+  .thr { position: absolute; bottom: 56px; right: 108px; width: 30px; height: 150px;
+    background: rgba(0,0,0,0.45); border-radius: 8px; touch-action: none; }
+  .thr-knob { position: absolute; top: 0; left: 0; width: 30px; height: 26px;
+    background: #42ff70; border-radius: 6px; }
+  .thr-label { position: absolute; bottom: 210px; right: 100px; font-size: 11px;
+    letter-spacing: 1px; color: #eaf2ff; text-shadow: 0 1px 3px #000; }
+  /* Buttons, bottom right */
+  .panel { position: absolute; bottom: 56px; right: 24px; display: flex;
+    flex-direction: column; gap: 10px; }
+  .fbtn { width: 58px; height: 52px; background: rgba(0,0,0,0.55);
+    border: 1px solid #fff; border-radius: 8px; color: #fff; font-size: 11px;
+    font-weight: bold; cursor: pointer; }
+  .fbtn:active { background: rgba(255,194,51,0.7); }
+  .reset { position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%);
+    padding: 9px 16px; background: rgba(0,0,0,0.55); border: 1px solid #fff;
+    border-radius: 8px; color: #fff; font-size: 12px; cursor: pointer; }
+  /* Simulator toolbar (CAM / PAUSE / BRAKE / MENU), right edge */
+  .simtools { position: absolute; top: 50%; right: 16px; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 8px; }
+  .tbtn { padding: 9px 10px; background: rgba(8,14,24,0.75); border: 1px solid #ffc233;
+    border-radius: 8px; color: #ffd97a; font-size: 11px; font-weight: bold;
+    letter-spacing: 0.5px; cursor: pointer; min-width: 92px; text-align: left; }
+  .tbtn:active { background: rgba(255,194,51,0.7); color: #111; }
+  /* Main menu overlay */
+  #menu { position: absolute; inset: 0; display: flex; align-items: center;
+    justify-content: center; background: linear-gradient(180deg, rgba(10,10,40,0.82), rgba(60,20,0,0.78));
+    z-index: 10; }
+  .menu-card { width: min(560px, 92vw); background: rgba(8,14,24,0.88);
+    border: 2px solid #ffc233; border-radius: 16px; padding: 28px 30px;
+    text-align: center; box-shadow: 0 12px 50px rgba(0,0,0,0.6); }
+  .menu-kicker { color: #ffc233; font-size: 11px; letter-spacing: 3px; font-weight: bold; }
+  .menu-card h1 { font-size: 30px; margin: 10px 0 4px; color: #fff; }
+  .menu-sub { color: #ffd97a; font-size: 13px; letter-spacing: 2px; margin-bottom: 12px; }
+  .menu-desc { color: #cfe3ff; font-size: 14px; line-height: 1.5; margin-bottom: 16px; }
+  .mission { display: block; width: 100%; margin: 6px 0; padding: 11px; font-size: 13px;
+    font-weight: bold; color: #fff; background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.35); border-radius: 9px; cursor: pointer; text-align: left; }
+  .mission.on { border-color: #ffc233; background: rgba(255,194,51,0.18); color: #ffd97a; }
+  .menu-controls { color: #cfe3ff; font-size: 12.5px; line-height: 1.7; margin: 14px 0 10px;
+    background: rgba(255,255,255,0.06); border-radius: 9px; padding: 10px; text-align: left; }
+  .menu-settings { display: flex; gap: 18px; justify-content: center; color: #cfe3ff;
+    font-size: 13px; margin-bottom: 16px; }
+  .menu-settings select { background: #1a2432; color: #fff; border: 1px solid #888; border-radius: 5px; padding: 2px 6px; }
+  #btnStart { padding: 14px 44px; font-size: 17px; font-weight: bold; color: #111;
+    background: #ffc233; border: none; border-radius: 10px; cursor: pointer; }
+  #btnStart:active { background: #ffdf7a; }
+  .menu-foot { margin-top: 14px; color: #9fb4d0; font-size: 11.5px; line-height: 1.6; }
+  #hudState { position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <canvas id="overlay"></canvas>
+
+  <div class="joy" id="joyBase"><div class="joy-knob" id="joyKnob"></div></div>
+
+  <div class="thr-label">THR</div>
+  <div class="thr" id="thrTrack"><div class="thr-knob" id="thrKnob"></div></div>
+
+  <div class="panel">
+    <button class="fbtn" id="btnGear">GEAR</button>
+    <button class="fbtn" id="btnFlap">FLAP</button>
+    <button class="fbtn" id="btnSpoiler">SPOILER</button>
+  </div>
+
+  <button class="reset" id="btnReset">RESET FLIGHT (R)</button>
+
+  <div class="simtools">
+    <button class="tbtn" id="btnCam">CAM: CHASE</button>
+    <button class="tbtn" id="btnPause">II PAUSE</button>
+    <button class="tbtn" id="btnBrake">BRAKE</button>
+    <button class="tbtn" id="btnMenu">MENU</button>
+  </div>
+
+  <div id="menu">
+    <div class="menu-card">
+      <div class="menu-kicker">MAKE.FUN · BEST FLIGHT GAME</div>
+      <h1>Senja — Golden Hour Flight</h1>
+      <div class="menu-sub">AIRBUS A320 · SUNSET SIMULATOR</div>
+      <p class="menu-desc">Take off from runway 09, thread the 5 golden rings over the coast and the city, then bring her home for a clean landing.</p>
+      <button class="mission on" id="mRings">◉ RINGS MISSION — 5 RINGS + LANDING</button>
+      <button class="mission" id="mFree">○ FREE FLIGHT — NO RINGS, JUST FLY</button>
+      <div class="menu-controls">
+        <b>CONTROLS</b><br>
+        W/S pitch · A/D bank · Q/E rudder · SHIFT/CTRL throttle<br>
+        B brake · G gear · F flaps · V camera · P pause · R reset<br>
+        Touch: left stick steers, right slider is throttle.
+      </div>
+      <div class="menu-settings">
+        <label><input type="checkbox" id="setSound" checked> Engine sound</label>
+        <label>Quality
+          <select id="setQuality"><option value="high">High</option><option value="low">Low</option></select>
+        </label>
+      </div>
+      <button id="btnStart">▶ &nbsp;START FLIGHT</button>
+      <div class="menu-foot">Golden hour over the coast · Airport, city skyline &amp; 5 gold rings · Land on runway 09</div>
+    </div>
+  </div>
+
+  <p id="hudState" role="status" aria-live="polite"></p>
+</div>
+<script src="./three.min.js"></script>
+<script src="./game.js"></script>
+</body>
+</html>
