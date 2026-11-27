@@ -21,21 +21,38 @@ function buildCockpit(camera) {
       btn.rotation.x = 0.12; rig.add(btn);
     }
   }
-  // Pedestal tengah (antara dua MFD) + layar standby attitude.
+  // Pedestal tengah (antara dua MFD) + layar MCDU (R6: layar standby
+  // biru polos R5 diganti halaman MCDU F-PLN — rencana rute, waypoint,
+  // constraint & data perf, seperti MCDU Su-35 sungguhan).
   const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.55, 0.3), dashMat);
   pedestal.position.set(0, -1.15, -1.95); rig.add(pedestal);
-  const stbyCv = document.createElement('canvas'); stbyCv.width = 128; stbyCv.height = 96;
+  const stbyCv = document.createElement('canvas'); stbyCv.width = 256; stbyCv.height = 192;
   const sg = stbyCv.getContext('2d');
-  sg.fillStyle = '#04140C'; sg.fillRect(0, 0, 128, 96);
-  sg.fillStyle = '#3A7AC8'; sg.fillRect(14, 10, 100, 34);
-  sg.fillStyle = '#8A5A2E'; sg.fillRect(14, 44, 100, 34);
-  sg.strokeStyle = '#F2F2F2'; sg.lineWidth = 2;
-  sg.beginPath(); sg.moveTo(14, 44); sg.lineTo(114, 44); sg.stroke();
-  sg.strokeStyle = '#FFB020'; sg.beginPath(); sg.moveTo(44, 44); sg.lineTo(84, 44); sg.stroke();
-  sg.fillStyle = '#20E8A0'; sg.font = 'bold 13px monospace'; sg.textAlign = 'center';
-  sg.fillText('STBY ATT', 64, 92);
+  sg.fillStyle = '#03120C'; sg.fillRect(0, 0, 256, 192);
+  sg.strokeStyle = '#20E8A0'; sg.lineWidth = 3; sg.strokeRect(4, 4, 248, 184);
+  sg.fillStyle = '#FFB020'; sg.font = 'bold 20px monospace'; sg.textAlign = 'center';
+  sg.fillText('MCDU · F-PLN', 128, 30);
+  sg.strokeStyle = '#20E8A0'; sg.lineWidth = 1;
+  sg.beginPath(); sg.moveTo(12, 40); sg.lineTo(244, 40); sg.stroke();
+  sg.font = 'bold 15px monospace'; sg.textAlign = 'left';
+  const mcduRows = [
+    ['#E8F2E8', 'DEP  ARUNIKA', 'RWY 09'],
+    ['#20E8A0', 'GATE1  RING RUN', '8.2 NM'],
+    ['#20E8A0', 'GATE4  RIDGE', '4.6 NM'],
+    ['#20E8A0', 'GATE8  FINAL', '0.3 NM'],
+    ['#FFB020', 'DEST RWY 09', 'ILS 109.9'],
+    ['#7AE8A0', 'SPD 148 KT', 'ALT 340 FT'],
+  ];
+  mcduRows.forEach(([col, left, right], i) => {
+    const y = 62 + i * 18;
+    sg.fillStyle = col; sg.fillText(left, 14, y);
+    sg.textAlign = 'right'; sg.fillText(right, 242, y); sg.textAlign = 'left';
+  });
+  sg.strokeStyle = '#20E8A0'; sg.beginPath(); sg.moveTo(12, 168); sg.lineTo(244, 168); sg.stroke();
+  sg.fillStyle = '#FFB020'; sg.fillText('FUEL 78% · WIND 05KT', 14, 185);
+  const stbyTex = new THREE.CanvasTexture(stbyCv);
   const stby = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(stbyCv), transparent: true }));
+    new THREE.MeshBasicMaterial({ map: stbyTex, transparent: true }));
   stby.position.set(0, -0.82, -1.86); stby.rotation.x = 0.25; rig.add(stby);
   // Rangka kanopi: satu busur tipis di depan + tiang samping (R5: tube
   // 0.02 → 0.012 — strut hitam sebelumnya terlalu tebal di frame kokpit).
@@ -104,7 +121,7 @@ function buildCockpit(camera) {
   }
   rig.visible = false;
   camera.add(rig);
-  return { rig, mfdCanvas: mfdCv, mfdTex, lMfdCanvas: lMfdCv, lMfdTex, hudCanvas: hudCv, hudTex };
+  return { rig, mfdCanvas: mfdCv, mfdTex, lMfdCanvas: lMfdCv, lMfdTex, hudCanvas: hudCv, hudTex, stbyCanvas: stbyCv, stbyTex };
 }
 
 function drawGauges(cockpit, f, M, world) {
@@ -112,7 +129,39 @@ function drawGauges(cockpit, f, M, world) {
     drawLeftMFD(cockpit, f, M, world);
     drawRightMFD(cockpit, f, M, world);
   }
+  drawMCDU(cockpit, f, M);
   drawHUD(cockpit, f, M);
+}
+
+// MCDU tengah: digambar ulang tiap frame — SPD/ALT/FUEL & jarak target hidup.
+function drawMCDU(cockpit, f, M) {
+  const sg = cockpit.stbyCanvas.getContext('2d');
+  sg.fillStyle = '#03120C'; sg.fillRect(0, 0, 256, 192);
+  sg.strokeStyle = '#20E8A0'; sg.lineWidth = 3; sg.strokeRect(4, 4, 248, 184);
+  sg.fillStyle = '#FFB020'; sg.font = 'bold 20px monospace'; sg.textAlign = 'center';
+  sg.fillText('MCDU · F-PLN', 128, 30);
+  sg.strokeStyle = '#20E8A0'; sg.lineWidth = 1;
+  sg.beginPath(); sg.moveTo(12, 40); sg.lineTo(244, 40); sg.stroke();
+  sg.font = 'bold 15px monospace'; sg.textAlign = 'left';
+  const ringLabel = (M && M.ringsPassed >= 8) ? 'FINAL RWY09' : 'GATE ' + ((M ? M.ringsPassed : 0) + 1) + '/8';
+  const tgtKm = M && M.id === 2 ? 'DROP ' + Math.max(0, 3 - M.dropsDone) + '/3'
+    : (M && (M.id === 1 || M.id === 4)) ? ringLabel : 'CVN-07';
+  const mcduRows = [
+    ['#E8F2E8', 'DEP  ARUNIKA', 'RWY 09'],
+    ['#20E8A0', 'NEXT ' + tgtKm, 'ILS 109.9'],
+    ['#20E8A0', 'SPD ' + Math.round(f.speed) + ' KT', 'ALT ' + Math.round(f.y * 3.28) + ' FT'],
+    ['#20E8A0', 'HDG ' + String(Math.round(f.heading)).padStart(3, '0') + '°', 'VSI ' + Math.round((f.vs || 0) * 196.85)],
+    ['#FFB020', 'DEST RWY 09', 'FLP ' + (f.flaps === 2 ? 'LAND' : f.flaps === 1 ? 'T/O' : 'UP')],
+    ['#7AE8A0', 'FUEL ' + Math.round(f.fuel) + '%', 'HULL ' + Math.round(f.hull) + '%'],
+  ];
+  mcduRows.forEach(([col, left, right], i) => {
+    const y = 62 + i * 18;
+    sg.fillStyle = col; sg.fillText(left, 14, y);
+    sg.textAlign = 'right'; sg.fillText(right, 242, y); sg.textAlign = 'left';
+  });
+  sg.strokeStyle = '#20E8A0'; sg.beginPath(); sg.moveTo(12, 168); sg.lineTo(244, 168); sg.stroke();
+  sg.fillStyle = '#FFB020'; sg.fillText((f.gear ? 'GEAR DN' : 'GEAR UP') + ' · WIND ' + CFG.missions[M ? M.id - 1 : 0].windKt + 'KT', 14, 185);
+  cockpit.stbyTex.needsUpdate = true;
 }
 
 // MFD kiri: radar terrain (hijau) + sapuan + target.
@@ -242,20 +291,38 @@ function drawHUD(cockpit, f, M) {
   c.fillStyle = '#FFB020';
   c.beginPath(); c.moveTo(cx, 32); c.lineTo(cx - 6, 42); c.lineTo(cx + 6, 42); c.closePath(); c.fill();
   // Pitch ladder (±30°) — berputar & bergeser mengikuti sikap pesawat.
+  // R6: tiap garis & label digambar 2 lapis (bayangan gelap tebal di bawah,
+  // hijau di atas) supaya ladder terbaca di atas gunung terang, bukan
+  // tenggelam; lebar dipersempit 56 → 48 agar tidak menabrak tape.
   c.save();
   c.translate(cx, cy); c.rotate(f.roll * 0.6); c.translate(0, f.pitch * 130);
-  c.strokeStyle = '#7AE8A0'; c.lineWidth = 2; c.fillStyle = '#7AE8A0';
   c.font = 'bold 14px monospace'; c.textAlign = 'center';
+  function hudLine(x0, y0, x1, y1) {
+    c.strokeStyle = 'rgba(4,12,8,0.9)'; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    c.strokeStyle = '#7AE8A0'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+  }
+  function hudLabel(txt, x, y) {
+    c.fillStyle = 'rgba(4,12,8,0.9)'; c.fillText(txt, x + 1, y + 1);
+    c.fillStyle = '#7AE8A0'; c.fillText(txt, x, y);
+  }
   for (const deg of [-30, -20, -10, 10, 20, 30]) {
     const y = -deg * 3.2;
-    const w = 56;
-    c.beginPath(); c.moveTo(-w, y); c.lineTo(w, y); c.stroke();
-    c.fillText(String(Math.abs(deg)), -w - 20, y + 5);
-    c.fillText(String(Math.abs(deg)), w + 20, y + 5);
+    const w = 48;
+    hudLine(-w, y, w, y);
+    hudLabel(String(Math.abs(deg)), -w - 18, y + 5);
+    hudLabel(String(Math.abs(deg)), w + 18, y + 5);
   }
-  c.beginPath(); c.moveTo(-90, 0); c.lineTo(90, 0); c.stroke();
+  hudLine(-90, 0, 90, 0);
   c.restore();
-  // Flight path marker (lingkaran + sayap) + braket AoA di bawahnya.
+  // Flight path marker (lingkaran + sayap) + braket AoA di bawahnya —
+  // bayangan gelap yang sama supaya tidak hilang di atas terrain terang.
+  c.strokeStyle = 'rgba(4,12,8,0.9)'; c.lineWidth = 5.5;
+  c.beginPath(); c.arc(cx, cy, 12, 0, Math.PI * 2); c.stroke();
+  c.beginPath(); c.moveTo(cx - 26, cy); c.lineTo(cx - 12, cy); c.moveTo(cx + 12, cy); c.lineTo(cx + 26, cy); c.stroke();
+  c.beginPath(); c.moveTo(cx, cy - 12); c.lineTo(cx, cy - 24); c.stroke();
+  c.beginPath(); c.moveTo(cx - 8, cy + 22); c.lineTo(cx, cy + 30); c.lineTo(cx + 8, cy + 22); c.stroke();
   c.strokeStyle = '#7AE8A0'; c.lineWidth = 2.5;
   c.beginPath(); c.arc(cx, cy, 12, 0, Math.PI * 2); c.stroke();
   c.beginPath(); c.moveTo(cx - 26, cy); c.lineTo(cx - 12, cy); c.moveTo(cx + 12, cy); c.lineTo(cx + 26, cy); c.stroke();

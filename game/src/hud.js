@@ -105,9 +105,11 @@ function missionStatus(M) {
 function drawCompass(H, heading) {
   const c = H.compassCv.getContext('2d');
   c.clearRect(0, 0, 460, 46);
-  c.fillStyle = 'rgba(10,16,28,0.72)';
+  // R6: latar lebih pekat (0.72 → 0.88) + border lebih tegas — puncak
+  // gunung bersalju di belakang strip tidak lagi menembus/menutupi angka.
+  c.fillStyle = 'rgba(8,14,24,0.88)';
   c.beginPath(); c.roundRect(0, 0, 460, 46, 10); c.fill();
-  c.strokeStyle = '#3A4A5A'; c.lineWidth = 1; c.stroke();
+  c.strokeStyle = '#6A7A8A'; c.lineWidth = 1.5; c.stroke();
   c.font = 'bold 13px sans-serif'; c.textAlign = 'center';
   const cx = 230;
   // Tick minor tiap 15°
