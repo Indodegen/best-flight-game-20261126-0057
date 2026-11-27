@@ -1,42 +1,30 @@
-// Senja — Golden Hour Flight: Airbus A320, a make.fun program/v1 entry.
-//
-// The deliverable is static files under game/ (index.html + game.js,
-// Three.js vendored as game/three.min.js): no build step, no network.
-// This program hands it in: it mirrors game/ and screenshots/ into the
-// output directory and writes dossier.json there with the vendored
-// make.fun library. The grader reads /output; outside its container,
-// MAKEFUN_OUTPUT_DIR stands in for it:
-//   MAKEFUN_OUTPUT_DIR=out node main.ts
+// ARUNIKA — Golden Hour Sorties (Node 22, standard library only).
+// Menyerahkan game ke /output: menyalin game/ dan screenshots/ dari samping
+// file ini, lalu menulis /output/dossier.json dengan buildDossier dari
+// vendor/makefun-game.ts (salinan kit, tidak diubah).
+// Di luar grader, MAKEFUN_OUTPUT_DIR menggantikan /output:
+//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
-// Where the entry lives, and where the hand-in goes.
-const repoRoot = fileURLToPath(new URL('.', import.meta.url));
-const handIn = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const here = fileURLToPath(new URL('.', import.meta.url));
+const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-// Mirror one tree (game/ or screenshots/) into the hand-in directory.
-function mirrorTree(name: string): void {
-  const from = join(repoRoot, name);
-  if (!existsSync(from)) return;
-  cpSync(from, join(handIn, name), { recursive: true });
-}
+mkdirSync(out, { recursive: true });
+cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+mkdirSync(join(out, 'screenshots'), { recursive: true });
+if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
-mkdirSync(handIn, { recursive: true });
-mirrorTree('game');
-mkdirSync(join(handIn, 'screenshots'), { recursive: true });
-mirrorTree('screenshots');
-
-// The scorer's own caps (reference/gate.json): only text_max_bytes
-// shapes the dossier bytes. The rest refuse an entry the scorer would
-// refuse — more than 4 screenshots or one over 256 KiB; more than 993
-// files in game/ or 48 MiB of game files in all; a path under game/
-// over 1000 bytes — so they are passed through unchanged.
+// Batas scorer (reference/gate.json): hanya text_max_bytes membentuk byte;
+// yang lain menolak entry yang scorer tolak (lebih dari 4 screenshot atau satu
+// di atas 256 KiB; lebih dari 993 file di game/ atau 48 MiB file game, total,
+// atau path di bawah game/ di atas 1000 byte).
 writeFileSync(
-  join(handIn, 'dossier.json'),
-  buildDossier(handIn, {
+  join(out, 'dossier.json'),
+  buildDossier(out, {
     text_max_bytes: 163840,
     screenshots: { max: 4, max_bytes: 262144 },
     game_max_files: 993,
