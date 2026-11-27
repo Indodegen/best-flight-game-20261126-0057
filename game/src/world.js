@@ -8,7 +8,7 @@ function buildWorld(scene, sky) {
   const skies = {
     golden: { bg: 0x2a1e4a, fog: 0xE8875A, sun: 0xFFD9A0, sunPos: [650, 150, -850], amb: 0x8a6a9a, hemi: 0.85, sunI: 1.5 },
     storm:  { bg: 0x0b1220, fog: 0x1a2436, sun: 0x9fb4d8, sunPos: [400, 500, -300], amb: 0x3C4C68, hemi: 0.85, sunI: 0.75 },
-    dusk:   { bg: 0x1c1440, fog: 0xC65A6E, sun: 0xFF9E7A, sunPos: [-800, 90, 600], amb: 0x5a4a7a, hemi: 0.7, sunI: 1.1 },
+    dusk:   { bg: 0x1c1440, fog: 0xC65A6E, sun: 0xFF9E7A, sunPos: [-800, 90, 600], amb: 0x5a4a7a, hemi: 0.7, sunI: 1.3 },
   };
   const S = skies[sky] || skies.golden;
   scene.background = new THREE.Color(S.bg);
@@ -18,21 +18,21 @@ function buildWorld(scene, sky) {
   const skyCv = document.createElement('canvas'); skyCv.width = 4; skyCv.height = 256;
   const sc2 = skyCv.getContext('2d');
   const grad = sc2.createLinearGradient(0, 0, 0, 256);
-  if (sky === 'golden') { grad.addColorStop(0, '#2A1B4E'); grad.addColorStop(0.45, '#7A3A6E'); grad.addColorStop(0.68, '#E86A4A'); grad.addColorStop(0.8, '#FFB020'); grad.addColorStop(1, '#FFD76A'); }
+  if (sky === 'golden') { grad.addColorStop(0, '#1E1440'); grad.addColorStop(0.35, '#5A2A6E'); grad.addColorStop(0.55, '#B83A5E'); grad.addColorStop(0.68, '#E86A4A'); grad.addColorStop(0.8, '#FFB020'); grad.addColorStop(1, '#FFD76A'); }
   else if (sky === 'storm') { grad.addColorStop(0, '#060A14'); grad.addColorStop(0.5, '#131E30'); grad.addColorStop(0.75, '#2A3A52'); grad.addColorStop(1, '#3A4A62'); }
-  else { grad.addColorStop(0, '#1C1440'); grad.addColorStop(0.45, '#5A2A5E'); grad.addColorStop(0.68, '#C65A6E'); grad.addColorStop(0.82, '#FF8A5A'); grad.addColorStop(1, '#FFC46A'); }
+  else { grad.addColorStop(0, '#160F38'); grad.addColorStop(0.35, '#4A2260'); grad.addColorStop(0.55, '#A83A62'); grad.addColorStop(0.68, '#C65A6E'); grad.addColorStop(0.82, '#FF8A5A'); grad.addColorStop(1, '#FFC46A'); }
   sc2.fillStyle = grad; sc2.fillRect(0, 0, 4, 256);
   const skyTex = new THREE.CanvasTexture(skyCv);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(4200, 24, 16),
     new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false }));
   scene.add(dome);
-  const sun = new THREE.DirectionalLight(S.sun, sky === 'golden' ? 2.0 : S.sunI);
+  const sun = new THREE.DirectionalLight(S.sun, sky === 'golden' ? 2.35 : S.sunI);
   sun.position.set(S.sunPos[0], S.sunPos[1], S.sunPos[2]);
   scene.add(sun);
-  scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x3a2f28, sky === 'storm' ? 0.85 : S.hemi));
+  scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x3a2f28, sky === 'storm' ? 0.6 : S.hemi));
   // R6: badai butuh ambient lebih terang supaya terrain terbaca (bukan
   // sekadar gelap); salju TIDAK disentuh — hanya cahaya naik.
-  scene.add(new THREE.AmbientLight(S.amb, sky === 'storm' ? 0.9 : 0.55));
+  scene.add(new THREE.AmbientLight(S.amb, sky === 'storm' ? 0.65 : sky === 'dusk' ? 0.7 : 0.55));
   W.sun = sun; W.skyDef = S;
   W.fx = createSpriteFX(scene);
 
@@ -52,16 +52,20 @@ function buildWorld(scene, sky) {
     sc.fillStyle = sg; sc.fillRect(0, 0, 256, 256);
     const sunTex = new THREE.CanvasTexture(sunCv);
     const sunPos3 = new THREE.Vector3(S.sunPos[0] * 2.4, S.sunPos[1] * 2.2, S.sunPos[2] * 2.4);
-    // Inti terang (cakram bergradasi, ~260 m) + halo lebar lembut (~700 m).
-    const core = new THREE.Mesh(new THREE.PlaneGeometry(300, 300),
+    // R7: inti ~340 m + halo lebar lembut (~1000 m, opacity naik) — glow
+    // matahari shot 1 lebih tebal.
+    const core = new THREE.Mesh(new THREE.PlaneGeometry(340, 340),
       new THREE.MeshBasicMaterial({ map: sunTex, transparent: true, fog: false, depthWrite: false }));
     core.position.copy(sunPos3); core.lookAt(0, 60, 0);
     scene.add(core);
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(760, 760),
-      new THREE.MeshBasicMaterial({ map: sunTex, transparent: true, opacity: 0.55, fog: false, depthWrite: false }));
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000),
+      new THREE.MeshBasicMaterial({ map: sunTex, transparent: true, opacity: 0.65, fog: false, depthWrite: false }));
     halo.position.copy(sunPos3).multiplyScalar(0.999); halo.lookAt(0, 60, 0);
     scene.add(halo);
   }
+
+  // R8: haze hangat + streak & halo luar matahari (skyArt.js).
+  addGoldenHaze(scene, sky, S.sunPos);
 
   // ---- laut (PBR-ala: roughness rendah, kilau matahari) + terrain
   const water = new THREE.Mesh(
@@ -74,7 +78,11 @@ function buildWorld(scene, sky) {
   tg.rotateX(-Math.PI / 2);
   const pos = tg.attributes.position, colors = new Float32Array(pos.count * 3);
   const cSand = new THREE.Color(0xD9C08A), cGrass = new THREE.Color(0x4E8A3C),
-        cForest = new THREE.Color(0x2E6B2A), cRock = new THREE.Color(0x8A7A72),
+        cForest = new THREE.Color(0x2E6B2A),
+        // R9: batu di suasana badai digelapkan (~20%) — lereng batu pucat
+        // tengah-bawah shot 3 terlalu terang & mendominasi frame. Salju
+        // (cSnow/cSnowBlue/cSnowRock) TIDAK disentuh.
+        cRock = new THREE.Color(sky === 'storm' ? 0x6B5B52 : 0x8A7A72),
         cSnow = new THREE.Color(0xE8EDF2), cSnowBlue = new THREE.Color(0xB8C8D8),
         cSnowRock = new THREE.Color(0x5A5E66);
   const tmp = new THREE.Color();
@@ -111,6 +119,10 @@ function buildWorld(scene, sky) {
   // Material PBR-ala: warna vertex berlapis + roughness tinggi, kilau lembut.
   const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02 }));
   scene.add(terrain);
+  // R8: variasi ground (patch tanah/batu, jitter rumput — salju tak diubah)
+  // + gugus batu geometri (groundArt.js).
+  varyTerrainColors(tg);
+  scatterOutcrops(scene);
 
   // ---- awan volumetrik: sprite berlapis (tekstur lembut), murah & tebal
   const cloudTex = softTexture('rgba(255,240,220,0.9)', 'rgba(255,240,220,0)');
@@ -126,7 +138,11 @@ function buildWorld(scene, sky) {
       sp.position.set((rng() - 0.5) * 220, (rng() - 0.5) * 26, (rng() - 0.5) * 90);
       g.add(sp);
     }
-    g.position.set((rng() - 0.5) * 3400, sky === 'storm' ? 240 + rng() * 180 : 280 + rng() * 240, (rng() - 0.5) * 3400);
+    // R8: awan badai dinaikkan (330–480 m) — sebelumnya 240–420 m, awan
+    // rendah menggantung tepat di garis pandang ke suar & menutupi
+    // target dengan gumpalan putih; pesawat kini terbang DI BAWAH
+    // lapisan awan (badai tetap terasa lewat hujan + kilat).
+    g.position.set((rng() - 0.5) * 3400, sky === 'storm' ? 330 + rng() * 150 : 280 + rng() * 240, (rng() - 0.5) * 3400);
     scene.add(g); W.clouds.push(g);
   }
 
@@ -199,6 +215,47 @@ function buildWorld(scene, sky) {
     fgGroup.add(bush);
   }
   scene.add(fgGroup); W.fgHill = fgGroup;
+
+  // R7: rumpun foreground barat-daya runway (x -780..-460, z -60..190) —
+  // patch abu-abu polos kiri-bawah shot 1 kini ditanami pohon + batu +
+  // semak. Zona |z|<30 dikosongkan (strip runway + ALSF). rng seed sendiri
+  // (9091) supaya urutan rng dunia tidak bergeser.
+  const swRng = mulberry32(9091);
+  const fgSW = new THREE.Group();
+  for (let i = 0; i < 30; i++) {
+    const fx = -780 + swRng() * 320, fz = -60 + swRng() * 250;
+    if (Math.abs(fz) < 30) continue;
+    const fh = terrainH(fx, fz);
+    if (fh < 5 || fh > 58) continue;
+    const fs = 0.9 + swRng() * 1.1;
+    const fTrunk = new THREE.Mesh(trunkGeo, trunkMat);
+    fTrunk.position.set(fx, fh + 2.5 * fs, fz); fTrunk.scale.setScalar(fs); fgSW.add(fTrunk);
+    const fLeaf = new THREE.Mesh(treeGeo, swRng() < 0.5 ? leafMat : leafMat2);
+    fLeaf.position.set(fx, fh + 9 * fs, fz); fLeaf.scale.setScalar(fs); fgSW.add(fLeaf);
+    const fTop = new THREE.Mesh(treeTopGeo, leafMat2);
+    fTop.position.set(fx, fh + 16 * fs, fz); fTop.scale.setScalar(fs); fgSW.add(fTop);
+  }
+  for (let i = 0; i < 14; i++) {
+    const fx = -770 + swRng() * 300, fz = -55 + swRng() * 240;
+    if (Math.abs(fz) < 30) continue;
+    const fh = terrainH(fx, fz);
+    if (fh < 5) continue;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.5 + swRng() * 3, 0), fgRockMat);
+    rock.position.set(fx, fh + 0.8, fz);
+    rock.scale.set(1 + swRng() * 0.5, 0.55 + swRng() * 0.2, 1 + swRng() * 0.5);
+    rock.rotation.y = swRng() * Math.PI * 2;
+    fgSW.add(rock);
+  }
+  for (let i = 0; i < 12; i++) {
+    const fx = -760 + swRng() * 290, fz = -50 + swRng() * 230;
+    if (Math.abs(fz) < 30) continue;
+    const fh = terrainH(fx, fz);
+    if (fh < 5) continue;
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(2 + swRng() * 1.6, 7, 6), fgBushMat);
+    bush.position.set(fx, fh + 0.9, fz); bush.scale.y = 0.6;
+    fgSW.add(bush);
+  }
+  scene.add(fgSW); W.fgSW = fgSW;
 
   // Desa kecil di sisi selatan landasan: rumah + jalan
   const wallCols = [0xE8DCC8, 0xF2E6D0, 0xD8E4E8, 0xE8C8B0];
@@ -304,12 +361,15 @@ function buildWorld(scene, sky) {
     const grp = new THREE.Group();
     // R6: target drop diperbesar ~40% supaya terbaca dari udara (pad,
     // suar, tenda & gubuk ikut membesar — posisi & warna tetap).
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(22, 24),
+    // R9: pad diperbesar lagi (22 → 30 m) + suar lebih tinggi/tebal
+    // (34 → 40 m, r 1.8 → 2.2) — pad shot 3 dulu kecil & sebagian
+    // tertutup ekor/nozzle pesawat; kini terbaca utuh di bawah sayap.
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(30, 24),
       new THREE.MeshBasicMaterial({ color: 0xFF7A20, transparent: true, opacity: 0.75 }));
     pad.rotation.x = -Math.PI / 2; pad.position.y = 0.4; grp.add(pad);
-    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 34, 8),
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 40, 8),
       new THREE.MeshBasicMaterial({ color: 0xFFB020, transparent: true, opacity: 0.55 }));
-    beacon.position.y = 17; grp.add(beacon);
+    beacon.position.y = 20; grp.add(beacon);
     const tent = new THREE.Mesh(new THREE.ConeGeometry(8, 9, 6),
       new THREE.MeshLambertMaterial({ color: 0xC8502E }));
     tent.position.set(13, 4.5, 8); grp.add(tent);
@@ -386,202 +446,45 @@ function buildWorld(scene, sky) {
   W.boltGlow.scale.set(110, 110, 1);
   W.boltGlow.visible = false;
   scene.add(W.boltGlow);
+  // R7: kilat kedua di KIRI (cerminan bolt kanan) + glow + lampu kilat
+  // sendiri — shot 3 kini punya kilat di kedua sisi frame.
+  W.boltLeft = W.bolt.clone();
+  W.boltLeft.scale.x = -1;
+  W.boltLeft.visible = false;
+  scene.add(W.boltLeft);
+  W.boltGlowLeft = W.boltGlow.clone();
+  W.boltGlowLeft.visible = false;
+  scene.add(W.boltGlowLeft);
+  W.lightningL = new THREE.PointLight(0xC8D8FF, 0, 900);
+  W.lightningL.position.set(0, 300, 0);
+  scene.add(W.lightningL);
 
   // ---- pegunungan jauh PBR: tekstur prosedural deterministik (albedo +
   // roughness + bump) + displacement ridge — bukan kerucut polos. ----
-  function mnoise(x, z, s) {
-    return Math.sin(x * 0.021 + s) * Math.sin(z * 0.017 - s * 1.3)
-      + 0.5 * Math.sin(x * 0.043 - s * 0.7) * Math.sin(z * 0.038 + s)
-      + 0.25 * Math.sin(x * 0.091 + s * 2.1) * Math.sin(z * 0.083 - s);
-  }
   // Tekstur gunung (canvas, seed tetap): atas canvas (v=1) = puncak salju.
-  function mountainTextures(seed) {
-    const r = mulberry32(seed);
-    const A = document.createElement('canvas'); A.width = 512; A.height = 512;
-    const a = A.getContext('2d');
-    const bands = [
-      [0, 112, '#E9EEF3', '#C9D6E2'],   // salju puncak
-      [112, 205, '#8A7A6E', '#6E5A4E'], // scree transisi
-      [205, 435, '#7A6A5E', '#5A4A42'], // batu berstrata
-      [435, 512, '#4E6B34', '#3A5230'], // vegetasi kaki
-    ];
-    for (const [y0, y1, c1, c2] of bands) {
-      const g = a.createLinearGradient(0, y0, 0, y1);
-      g.addColorStop(0, c1); g.addColorStop(1, c2);
-      a.fillStyle = g; a.fillRect(0, y0, 512, y1 - y0);
-    }
-    // Batas salju ber-noise: tambal salju & singkapan batu (bukan garis lurus).
-    for (let i = 0; i < 260; i++) {
-      const x = r() * 512, y = 92 + r() * 55, w = 6 + r() * 26, h = 4 + r() * 12;
-      a.fillStyle = r() < 0.55 ? 'rgba(233,238,243,0.85)' : 'rgba(90,74,66,0.8)';
-      a.beginPath(); a.ellipse(x, y, w, h, 0, 0, Math.PI * 2); a.fill();
-    }
-    // Strata batu: garis horizontal bergelombang.
-    a.lineWidth = 3;
-    for (let y = 220; y < 430; y += 14 + r() * 10) {
-      a.strokeStyle = r() < 0.5 ? 'rgba(60,48,40,0.5)' : 'rgba(150,134,118,0.45)';
-      a.beginPath();
-      for (let x = 0; x <= 512; x += 16) a.lineTo(x, y + Math.sin(x * 0.03 + y) * 4);
-      a.stroke();
-    }
-    // Alur vertikal (jurang) + bintik scree di zona batu.
-    for (let i = 0; i < 90; i++) {
-      const x = r() * 512, y0 = 205 + r() * 200, len = 30 + r() * 90;
-      a.strokeStyle = 'rgba(52,42,36,0.4)'; a.lineWidth = 2 + r() * 3;
-      a.beginPath(); a.moveTo(x, y0); a.lineTo(x + (r() - 0.5) * 12, y0 + len); a.stroke();
-    }
-    for (let i = 0; i < 5200; i++) {
-      const x = r() * 512, y = 200 + r() * 312;
-      a.fillStyle = r() < 0.5 ? 'rgba(40,32,26,0.35)' : 'rgba(190,175,155,0.3)';
-      a.fillRect(x, y, 2, 2);
-    }
-    // Vegetasi kaki: bintik hijau gelap/terang.
-    for (let i = 0; i < 900; i++) {
-      const x = r() * 512, y = 435 + r() * 77;
-      a.fillStyle = r() < 0.5 ? 'rgba(28,60,26,0.5)' : 'rgba(110,140,70,0.45)';
-      a.fillRect(x, y, 3, 3);
-    }
-    const alb = new THREE.CanvasTexture(A);
-    // RoughnessMap: salju lebih halus (gelap), batu kasar (terang).
-    const R = document.createElement('canvas'); R.width = 256; R.height = 256;
-    const rc2 = R.getContext('2d');
-    rc2.fillStyle = '#E8E8E8'; rc2.fillRect(0, 0, 256, 256);
-    rc2.fillStyle = '#9A9A9A'; rc2.fillRect(0, 0, 256, 56);
-    for (let i = 0; i < 500; i++) {
-      rc2.fillStyle = r() < 0.5 ? 'rgba(120,120,120,0.5)' : 'rgba(255,255,255,0.4)';
-      rc2.fillRect(r() * 256, r() * 256, 3, 3);
-    }
-    const rgh = new THREE.CanvasTexture(R);
-    // BumpMap: alur vertikal + noise (relief).
-    const B = document.createElement('canvas'); B.width = 256; B.height = 256;
-    const b = B.getContext('2d');
-    b.fillStyle = '#808080'; b.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 140; i++) {
-      const x = r() * 256, y0 = r() * 200, len = 30 + r() * 90;
-      b.strokeStyle = r() < 0.5 ? 'rgba(40,40,40,0.6)' : 'rgba(200,200,200,0.6)';
-      b.lineWidth = 1 + r() * 3;
-      b.beginPath(); b.moveTo(x, y0); b.lineTo(x + (r() - 0.5) * 8, y0 + len); b.stroke();
-    }
-    for (let i = 0; i < 1500; i++) {
-      b.fillStyle = r() < 0.5 ? 'rgba(60,60,60,0.5)' : 'rgba(190,190,190,0.5)';
-      b.fillRect(r() * 256, r() * 256, 2, 2);
-    }
-    const bmp = new THREE.CanvasTexture(B);
-    return new THREE.MeshStandardMaterial({ map: alb, roughnessMap: rgh, bumpMap: bmp, bumpScale: 5, roughness: 1, metalness: 0 });
-  }
-  const mtnMats = [mountainTextures(1101), mountainTextures(2202), mountainTextures(3303), mountainTextures(4404)];
   const mtnDefs = [
-    [0, 2700, 620, 520], [900, 2500, 700, 620], [1900, 1800, 560, 480],
-    [2600, 600, 500, 560], [2700, -700, 440, 500], [2200, -1900, 540, 640],
+    [0, 2700, 620, 520], [900, 2500, 700, 620], [1900, 1800, 390, 480],
+    // R9: gunung timur di belakang carrier direndahkan lagi (~30% dari
+    // R8) — dinding gunung shot 4 masih memenuhi lebar latar; kini ada
+    // pita langit yang lebih lebar di atasnya. (R8 sudah -45% dari awal.)
+    [2600, 600, 150, 560], [2700, -700, 140, 500], [2200, -1900, 160, 640],
     [1100, -2600, 620, 540], [-200, -2800, 680, 600], [-1400, -2400, 600, 520],
     [-2500, -1300, 660, 580], [-2800, 100, 590, 500], [-2600, 1400, 640, 560],
     [-1700, 2400, 600, 520], [1500, 2600, 560, 480],
   ];
-  function buildMountainMesh(mx, mz, mh, mr, seed) {
-    // RIDGELINE asli (BufferGeometry custom, bukan kerucut): punggung
-    // memanjang (sumbu X lokal) dengan 3-5 puncak bergerigi yang tingginya
-    // bervariasi, lereng asimetris (satu sisi curam, satu landai), crest
-    // ber-noise + alur jurang, warna vertex strata + snow cap di atas
-    // snowline ber-noise. Tekstur PBR canvas mountainTextures dipakai lagi
-    // (UV v = fraksi ketinggian, seperti sebelumnya).
-    const r = mulberry32(Math.floor(seed * 1000) + 1107);
-    const p1 = r() * 6.28, p2 = r() * 6.28, p3 = r() * 6.28, p4 = r() * 6.28;
-    const nPeaks = 3 + Math.floor(r() * 3);
-    const pkT = [], pkH = [];
-    const mid = Math.floor(nPeaks / 2);
-    for (let k = 0; k < nPeaks; k++) {
-      pkT.push((k + 0.5) / nPeaks + (r() - 0.5) * 0.09);
-      // R6: puncak samping hampir setinggi puncak tengah di SEMUA sisi
-      // (R5 hanya selatan) — siluet multi-puncak terbaca dari timur juga.
-      pkH.push(k === mid ? 1 : 0.78 + r() * 0.2);
-    }
-    function crestAt(u) {
-      let h;
-      if (u <= pkT[0]) h = pkH[0];
-      else if (u >= pkT[nPeaks - 1]) h = pkH[nPeaks - 1];
-      else {
-        let k = 0;
-        while (k < nPeaks - 2 && u > pkT[k + 1]) k++;
-        const t = clamp((u - pkT[k]) / (pkT[k + 1] - pkT[k]), 0, 1);
-        const s = t * t * (3 - 2 * t);
-        h = pkH[k] * (1 - s) + pkH[k + 1] * s;
-      }
-      // Ujung punggung meruncing (nose), bukan dinding tegak.
-      const edge = clamp(Math.min(u, 1 - u) / 0.14, 0, 1);
-      const taper = 0.3 + 0.7 * (edge * edge * (3 - 2 * edge));
-      // Gerigi crest: 3 harmonik noise deterministik. R6: gerigi kuat
-      // 2.6x di SEMUA gunung (R5 hanya selatan) — puncak kiri shot 1 yang
-      // masih halus kini bergerigi juga.
-      const jag = 2.6;
-      const nz = jag * (0.05 * Math.sin(u * 23.7 + p1) + 0.03 * Math.sin(u * 47.3 + p2) + 0.02 * Math.sin(u * 11.1 + p3));
-      return Math.max(0.05, h * taper + nz) * mh;
-    }
-    const NX = 56, NZ = 16;
-    const L = mr * 2.3; // panjang punggung ~ diameter kerucut lama
-    const posArr = [], uvArr = [], colArr = [], idx = [];
-    for (let i = 0; i <= NX; i++) {
-      const u = i / NX;
-      const crest = crestAt(u);
-      const wHalf = mr * 0.55 * (0.8 + 0.25 * Math.sin(u * 17.3 + p2) + 0.12 * Math.sin(u * 31.7 + p4));
-      for (let j = 0; j <= NZ; j++) {
-        const v = j / NZ;
-        const d = Math.abs(v - 0.5) * 2; // 0 di crest, 1 di tepi dasar
-        const steep = v < 0.5 ? 0.85 : 1.5; // lereng asimetris
-        let prof = Math.pow(1 - d, steep);
-        // Alur jurang vertikal: lekuk halus mengikuti lereng.
-        const gully = 0.10 * Math.abs(Math.sin(u * 41.0 + p1 + v * 6.0)) * Math.sin(Math.PI * Math.min(d * 1.4, 1));
-        prof *= (1 - gully);
-        const y = crest * prof;
-        posArr.push((u - 0.5) * L, y, (v - 0.5) * 2 * wHalf);
-        uvArr.push(u, clamp(y / mh, 0, 1));
-        // Warna vertex: strata batu + snow cap di atas snowline ber-noise.
-        const t = y / mh;
-        const snowline = 0.58 + 0.07 * Math.sin(u * 21.0 + p4) + 0.04 * Math.sin(v * 19.0 + p3);
-        const patch = Math.sin(u * 33.0 + p2) * Math.sin(v * 23.0 + p1);
-        let cr, cg, cb;
-        if (t > snowline + 0.03 || (t > snowline - 0.03 && patch > 0.25)) { cr = 0.96; cg = 0.98; cb = 1.0; }
-        else if (t < snowline - 0.05) {
-          const strata = 0.82 + 0.10 * Math.sin(y * 0.22 + u * 9.0);
-          cr = strata; cg = strata * 0.94; cb = strata * 0.88;
-        } else { const b = 0.5 + 0.5 * patch; cr = 0.88 + 0.08 * b; cg = 0.88 + 0.08 * b; cb = 0.88 + 0.06 * b; }
-        colArr.push(cr, cg, cb);
-      }
-    }
-    for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
-      const a = i * (NZ + 1) + j, b = (i + 1) * (NZ + 1) + j;
-      const c = (i + 1) * (NZ + 1) + j + 1, d = i * (NZ + 1) + j + 1;
-      idx.push(a, b, d, b, c, d);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    const mat = mtnMats[Math.abs(Math.floor(seed)) % 4].clone();
-    mat.vertexColors = true;
-    const mesh = new THREE.Mesh(geo, mat);
-    // R6: SEMUA punggung berorientasi utara-selatan (dulu hanya selatan):
-    // dari sudut end-on timur pun profil multi-puncak terbaca, bukan
-    // satu kerucut — berlaku untuk gunung kiri shot 1 juga.
-    const angle = Math.PI / 2 + (r() - 0.5) * 0.3;
-    mesh.rotation.y = angle;
-    mesh.userData.ridgeAngle = angle;
-    mesh.position.set(mx, -30, mz);
-    return mesh;
-  }
   W.mountains = [];
   mtnDefs.forEach(([mx, mz, mh, mr], i) => {
-    const ridge = buildMountainMesh(mx, mz, mh, mr, i * 1.31 + 0.7);
+    // R8: builder craggy baru (mountainArt.js) — geometri + tekstur kaya.
+    const ridge = buildCraggyMountain(mx, mz, mh, mr, i * 1.31 + 0.7, sky === 'storm' ? 0 : 0.3);
     scene.add(ridge); W.mountains.push(ridge);
     // Sub-puncak: ridge kecil di sepanjang garis punggung utama (memanjang
     // ke kedua ujung nose), sejajar sumbu punggung, bukan kerucut pendamping.
     const a = ridge.userData.ridgeAngle;
     const dx = Math.cos(a), dz = -Math.sin(a);
-    const sub1 = buildMountainMesh(mx + dx * mr * 0.85, mz + dz * mr * 0.85, mh * 0.6, mr * 0.5, i * 2.17 + 1.3);
+    const sub1 = buildCraggyMountain(mx + dx * mr * 0.85, mz + dz * mr * 0.85, mh * 0.6, mr * 0.5, i * 2.17 + 1.3, sky === 'storm' ? 0 : 0.3);
     sub1.rotation.y = a + (rng() - 0.5) * 0.3;
     scene.add(sub1); W.mountains.push(sub1);
-    const sub2 = buildMountainMesh(mx - dx * mr * 0.85, mz - dz * mr * 0.85, mh * 0.5, mr * 0.45, i * 1.71 + 2.9);
+    const sub2 = buildCraggyMountain(mx - dx * mr * 0.85, mz - dz * mr * 0.85, mh * 0.5, mr * 0.45, i * 1.71 + 2.9, sky === 'storm' ? 0 : 0.3);
     sub2.rotation.y = a + (rng() - 0.5) * 0.3;
     scene.add(sub2); W.mountains.push(sub2);
   });
@@ -946,7 +849,13 @@ function buildWorld(scene, sky) {
   buildTurbine(700, 550); buildTurbine(820, 480); buildTurbine(580, 620);
   buildTurbine(850, 1550); buildTurbine(950, 1650);
   buildTurbine(420, 320); buildTurbine(560, 260); // deret dekat runway (shot 1)
-  buildTurbine(700, -350); buildTurbine(950, -280); // deret utara runway (shot 1)
+  // R9: dua turbin deret utara PINDAH ke lepas pantai utara (z -950) —
+  // tiang keduanya dulu memotong ekor/kanopi pesawat di shot 3 (proyeksi:
+  // tiang (700,-350) di px 464 menembus ekor, tiang (950,-280) di px 678
+  // menembus kanopi). Di posisi baru keduanya jauh dari garis pandang
+  // shot 3 (satu keluar frame kiri, satu di tepi kiri jauh) dan tetap
+  // terbaca sebagai turbin lepas pantai di horizon shot 1/2.
+  buildTurbine(700, -950); buildTurbine(950, -950); // deret lepas pantai utara
 
   return W;
 }
@@ -1071,12 +980,14 @@ function buildCarrier(scene) {
   const dc = document.createElement('canvas'); dc.width = 1024; dc.height = 256;
   const d2 = dc.getContext('2d');
   const drng = mulberry32(707);
-  d2.fillStyle = '#262B31'; d2.fillRect(0, 0, 1024, 256);
+  // R9: dek diterangkan lagi (~15%: dasar #3D444D → #4A525C, noise &
+  // tie-down lebih samar) — dek shot 4 masih gelap; marka tetap terbaca.
+  d2.fillStyle = '#4A525C'; d2.fillRect(0, 0, 1024, 256);
   for (let i = 0; i < 4000; i++) {
-    d2.fillStyle = drng() < 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.15)';
+    d2.fillStyle = drng() < 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.10)';
     d2.fillRect(drng() * 1024, drng() * 256, 2, 2);
   }
-  d2.fillStyle = 'rgba(0,0,0,0.5)';
+  d2.fillStyle = 'rgba(0,0,0,0.4)';
   for (let x = 16; x < 1024; x += 32) for (let y = 16; y < 256; y += 32) {
     d2.beginPath(); d2.arc(x, y, 2.5, 0, Math.PI * 2); d2.fill();
   }
@@ -1181,9 +1092,8 @@ function buildCarrier(scene) {
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 22, 6),
     new THREE.MeshLambertMaterial({ color: 0x333A42 }));
   mast.position.set(-46, C.deckY + 45, 22); g.add(mast);
-  const navRed = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 8),
-    new THREE.MeshBasicMaterial({ color: 0xFF2020 }));
-  navRed.position.set(-46, C.deckY + 57, 22); g.add(navRed);
+  // R7: lampu merah puncak tiang DIHAPUS — di shot 4 ia jatuh tepat di
+  // atas strip kompas dan terbaca sebagai artefak UI, bukan lampu kapal.
   const radar = new THREE.Mesh(new THREE.SphereGeometry(4, 10, 8),
     new THREE.MeshLambertMaterial({ color: 0xD8DCE2 }));
   radar.position.set(-34, C.deckY + 38, 30); g.add(radar);
@@ -1297,7 +1207,7 @@ function buildCarrier(scene) {
       const fin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.8, 1.5), jd);
       fin.position.set(s * 1.1, 2.4, -3.2); fin.rotation.z = -s * 0.25; jet.add(fin);
     }
-    jet.position.set(jx, C.deckY + 1.2, jz); jet.rotation.y = rot;
+    jet.position.set(jx, C.deckY + 1.2, jz); jet.rotation.y = rot; jet.scale.setScalar(1.25); // R7: jet parkir diperbesar
     g.add(jet);
   }
   deckJet(-100, -14, 0.9); // Parkir menyerong: hidung + sayap terbaca dari kamera chase.
@@ -1319,19 +1229,24 @@ function buildCarrier(scene) {
       new THREE.MeshLambertMaterial({ color: 0x14181C }));
     wheel.rotation.x = Math.PI / 2; wheel.position.set(wx, 0.7, wz); tractor.add(wheel);
   }
-  tractor.position.set(-30, C.deckY + 1.2, -18); tractor.rotation.y = 0.4; g.add(tractor);
+  tractor.position.set(-30, C.deckY + 1.2, -18); tractor.rotation.y = 0.4; tractor.scale.setScalar(1.35); g.add(tractor); // R7: traktor dek diperbesar
   for (const [cx2, cz2, cw, ch] of [[-55, -12, 4, 3], [-48, -24, 3.4, 2.4]]) {
+    // R7: peti dibesarkan 1.35x (grup, supaya alas tetap menapak dek).
+    const crateGrp = new THREE.Group();
     const crate = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, cw),
       new THREE.MeshLambertMaterial({ color: 0x5A6B3A }));
-    crate.position.set(cx2, C.deckY + 1.2 + ch / 2, cz2); crate.rotation.y = 0.3; g.add(crate);
+    crate.position.set(0, ch / 2, 0); crate.rotation.y = 0.3; crateGrp.add(crate);
     const lid = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.3, 0.3, cw + 0.3),
       new THREE.MeshLambertMaterial({ color: 0x3A4A2A }));
-    lid.position.set(cx2, C.deckY + 1.2 + ch + 0.15, cz2); lid.rotation.y = 0.3; g.add(lid);
+    lid.position.set(0, ch + 0.15, 0); lid.rotation.y = 0.3; crateGrp.add(lid);
+    crateGrp.position.set(cx2, C.deckY + 1.2, cz2); crateGrp.scale.setScalar(1.35);
+    g.add(crateGrp);
   }
   for (const [kx, kz] of [[-15, -25], [-5, -20], [5, -26]]) {
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 8),
       new THREE.MeshLambertMaterial({ color: 0xFF7A20 }));
-    cone.position.set(kx, C.deckY + 1.2 + 1.1, kz); g.add(cone);
+    cone.scale.setScalar(1.35); // R7: kerucut lalu lintas diperbesar
+    cone.position.set(kx, C.deckY + 1.2 + 1.1 * 1.35, kz); g.add(cone);
   }
   // Helikopter: badan + kaca kokpit + boom ekor + rotor ekor + skid.
   const helo = new THREE.Group();
@@ -1361,7 +1276,7 @@ function buildCarrier(scene) {
       new THREE.MeshLambertMaterial({ color: 0x22282E }));
     skid.position.set(0, 0.3, s * 1.2); helo.add(skid);
   }
-  helo.position.set(120, C.deckY + 1.2, 18); helo.rotation.y = 0.5; g.add(helo);
+  helo.position.set(120, C.deckY + 1.2, 18); helo.rotation.y = 0.5; helo.scale.setScalar(1.25); g.add(helo); // R7: heli diperbesar
   // Lampu tepi dek sisi utara (putih, KECIL — r=1.1 terbaca gumpalan kapas
   // karena paling dekat kamera chase) melengkapi sisi selatan (hijau).
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0xD8E8D8 });

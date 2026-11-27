@@ -39,7 +39,7 @@
   .minimap{position:absolute;right:12px;bottom:12px;border-radius:50%;overflow:hidden;border:2px solid rgba(122,232,255,.5);}
   .toast{position:absolute;top:120px;left:50%;transform:translateX(-50%);background:rgba(8,16,28,.85);border:1px solid #FFB020;color:#FFD76A;border-radius:8px;padding:8px 18px;font-weight:800;font-size:15px;transition:opacity .3s;white-space:nowrap;}
   .cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:22px;color:rgba(255,255,255,.85);text-shadow:0 0 6px #000;}
-  .debrief{position:absolute;top:56px;right:12px;width:380px;background:rgba(10,16,28,.92);border:1px solid rgba(255,176,32,.5);border-radius:14px;padding:16px 16px;pointer-events:auto;}
+  .debrief{position:absolute;top:56px;right:12px;width:340px;background:rgba(10,16,28,.92);border:1px solid rgba(255,176,32,.5);border-radius:14px;padding:16px 16px;pointer-events:auto;} /* R9: 380 → 340 px — tepi kiri panel mundur 888 → 928, pesawat shot 4 lolos utuh */
   .db-head{display:flex;justify-content:space-between;align-items:center;color:#FFB020;font-size:12px;font-weight:800;letter-spacing:.08em;}
   .db-grade{font-size:34px;font-weight:900;border:2px solid;border-radius:10px;padding:2px 12px;}
   .db-title{font-size:19px;font-weight:800;margin:10px 0 4px;line-height:1.25;}
@@ -66,6 +66,9 @@
 <div id="hud"></div>
 <script src="vendor/three.min.js"></script>
 <script src="src/config.js"></script>
+<script src="src/mountainArt.js"></script>
+<script src="src/skyArt.js"></script>
+<script src="src/groundArt.js"></script>
 <script src="src/world.js"></script>
 <script src="src/plane.js"></script>
 <script src="src/missions.js"></script>

@@ -30,11 +30,11 @@ function buildCockpit(camera) {
   const sg = stbyCv.getContext('2d');
   sg.fillStyle = '#03120C'; sg.fillRect(0, 0, 256, 192);
   sg.strokeStyle = '#20E8A0'; sg.lineWidth = 3; sg.strokeRect(4, 4, 248, 184);
-  sg.fillStyle = '#FFB020'; sg.font = 'bold 20px monospace'; sg.textAlign = 'center';
+  sg.fillStyle = '#FFB020'; sg.font = 'bold 22px monospace'; sg.textAlign = 'center'; // R7: judul MCDU 20→22px
   sg.fillText('MCDU · F-PLN', 128, 30);
   sg.strokeStyle = '#20E8A0'; sg.lineWidth = 1;
   sg.beginPath(); sg.moveTo(12, 40); sg.lineTo(244, 40); sg.stroke();
-  sg.font = 'bold 15px monospace'; sg.textAlign = 'left';
+  sg.font = 'bold 17px monospace'; sg.textAlign = 'left'; // R7: baris MCDU 15→17px
   const mcduRows = [
     ['#E8F2E8', 'DEP  ARUNIKA', 'RWY 09'],
     ['#20E8A0', 'GATE1  RING RUN', '8.2 NM'],
@@ -44,16 +44,16 @@ function buildCockpit(camera) {
     ['#7AE8A0', 'SPD 148 KT', 'ALT 340 FT'],
   ];
   mcduRows.forEach(([col, left, right], i) => {
-    const y = 62 + i * 18;
+    const y = 62 + i * 19; // R7: spasi baris MCDU 18→19 (font lebih besar)
     sg.fillStyle = col; sg.fillText(left, 14, y);
     sg.textAlign = 'right'; sg.fillText(right, 242, y); sg.textAlign = 'left';
   });
   sg.strokeStyle = '#20E8A0'; sg.beginPath(); sg.moveTo(12, 168); sg.lineTo(244, 168); sg.stroke();
   sg.fillStyle = '#FFB020'; sg.fillText('FUEL 78% · WIND 05KT', 14, 185);
   const stbyTex = new THREE.CanvasTexture(stbyCv);
-  const stby = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3),
+  const stby = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36), // R7: layar MCDU diperbesar 0.42→0.5 (teks lebih terbaca di shot 2)
     new THREE.MeshBasicMaterial({ map: stbyTex, transparent: true }));
-  stby.position.set(0, -0.82, -1.86); stby.rotation.x = 0.25; rig.add(stby);
+  stby.position.set(0, -0.70, -1.79); stby.rotation.x = 0.25; rig.add(stby); // R7: layar MCDU naik & maju — semua baris lolos dari pedestal & grip stick
   // Rangka kanopi: satu busur tipis di depan + tiang samping (R5: tube
   // 0.02 → 0.012 — strut hitam sebelumnya terlalu tebal di frame kokpit).
   const frameMat = new THREE.MeshPhongMaterial({ color: 0x2E343C, shininess: 20 });
@@ -68,7 +68,7 @@ function buildCockpit(camera) {
   const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.9, 8), frameMat);
   stick.position.set(0, -1.35, -1.6); stick.rotation.x = 0.3; rig.add(stick);
   const grip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.16), new THREE.MeshPhongMaterial({ color: 0x2A2F36 }));
-  grip.position.set(0, -0.95, -1.72); rig.add(grip);
+  grip.position.set(0, -1.05, -1.72); rig.add(grip); // R7: grip stick turun 0.1 — tidak lagi menutupi baris bawah MCDU
   // Throttle quadrant kiri (Su-35: throttle di konsol kiri).
   const thrBase = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.5, 0.9), dashMat);
   thrBase.position.set(-1.55, -1.25, -1.6); rig.add(thrBase);
@@ -82,11 +82,11 @@ function buildCockpit(camera) {
   const hudTex = new THREE.CanvasTexture(hudCv);
   const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 0.66),
     new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, opacity: 0.96, depthWrite: false }));
-  hud.position.set(0, 0.24, -2.05);
+  hud.position.set(0, 0.3, -2.05); // R7: kaca HUD naik 0.24→0.30 — baris status bawah tidak lagi tertutup dash
   rig.add(hud);
   // Penyangga combiner HUD (batang tipis di bawah kaca HUD).
   const hudBar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.05, 0.1), dashMat);
-  hudBar.position.set(0, -0.12, -2.05); rig.add(hudBar);
+  hudBar.position.set(0, -0.06, -2.05); // R7: penyangga ikut naik bersama kaca HUD rig.add(hudBar);
   // MFD kiri (radar terrain) + MFD kanan (data misi) — glass cockpit Su-35:
   // dua layar warna besar kiri-kanan, tanpa gauge analog bundar.
   const lMfdCv = document.createElement('canvas'); lMfdCv.width = 512; lMfdCv.height = 256;
@@ -138,11 +138,11 @@ function drawMCDU(cockpit, f, M) {
   const sg = cockpit.stbyCanvas.getContext('2d');
   sg.fillStyle = '#03120C'; sg.fillRect(0, 0, 256, 192);
   sg.strokeStyle = '#20E8A0'; sg.lineWidth = 3; sg.strokeRect(4, 4, 248, 184);
-  sg.fillStyle = '#FFB020'; sg.font = 'bold 20px monospace'; sg.textAlign = 'center';
+  sg.fillStyle = '#FFB020'; sg.font = 'bold 22px monospace'; sg.textAlign = 'center'; // R7: judul MCDU 20→22px
   sg.fillText('MCDU · F-PLN', 128, 30);
   sg.strokeStyle = '#20E8A0'; sg.lineWidth = 1;
   sg.beginPath(); sg.moveTo(12, 40); sg.lineTo(244, 40); sg.stroke();
-  sg.font = 'bold 15px monospace'; sg.textAlign = 'left';
+  sg.font = 'bold 17px monospace'; sg.textAlign = 'left'; // R7: baris MCDU 15→17px
   const ringLabel = (M && M.ringsPassed >= 8) ? 'FINAL RWY09' : 'GATE ' + ((M ? M.ringsPassed : 0) + 1) + '/8';
   const tgtKm = M && M.id === 2 ? 'DROP ' + Math.max(0, 3 - M.dropsDone) + '/3'
     : (M && (M.id === 1 || M.id === 4)) ? ringLabel : 'CVN-07';
@@ -155,7 +155,7 @@ function drawMCDU(cockpit, f, M) {
     ['#7AE8A0', 'FUEL ' + Math.round(f.fuel) + '%', 'HULL ' + Math.round(f.hull) + '%'],
   ];
   mcduRows.forEach(([col, left, right], i) => {
-    const y = 62 + i * 18;
+    const y = 62 + i * 19; // R7: spasi baris MCDU 18→19 (font lebih besar)
     sg.fillStyle = col; sg.fillText(left, 14, y);
     sg.textAlign = 'right'; sg.fillText(right, 242, y); sg.textAlign = 'left';
   });
@@ -307,14 +307,16 @@ function drawHUD(cockpit, f, M) {
     c.fillStyle = 'rgba(4,12,8,0.9)'; c.fillText(txt, x + 1, y + 1);
     c.fillStyle = '#7AE8A0'; c.fillText(txt, x, y);
   }
+  // R7: ladder dipersempit 48→40 & garis horizon 90→70 — tidak lagi
+  // menumpuk gunung selebar sebelumnya; label mendekat ke garis.
   for (const deg of [-30, -20, -10, 10, 20, 30]) {
     const y = -deg * 3.2;
-    const w = 48;
+    const w = 40;
     hudLine(-w, y, w, y);
-    hudLabel(String(Math.abs(deg)), -w - 18, y + 5);
-    hudLabel(String(Math.abs(deg)), w + 18, y + 5);
+    hudLabel(String(Math.abs(deg)), -w - 14, y + 5);
+    hudLabel(String(Math.abs(deg)), w + 14, y + 5);
   }
-  hudLine(-90, 0, 90, 0);
+  hudLine(-70, 0, 70, 0);
   c.restore();
   // Flight path marker (lingkaran + sayap) + braket AoA di bawahnya —
   // bayangan gelap yang sama supaya tidak hilang di atas terrain terang.
