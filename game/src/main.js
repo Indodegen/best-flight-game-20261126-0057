@@ -26,6 +26,7 @@
   let started = false;
   let frozen = false; // shot mode: bekukan fisika setelah staging
   let camOrbit = { yaw: 0, pitch: 0.12 };
+  let camDist = 13; // jarak chase default; shot 4 (R5) memundurkan ke 17
   let lastT = performance.now();
   let elapsed = 0;
 
@@ -136,7 +137,7 @@
       // Sedikit getar mesin
       camera.position.y += Math.sin(elapsed * 31) * 0.02 * f.throttle;
     } else {
-      const dist = 13, height = 4.2;
+      const dist = camDist, height = 4.2;
       const back = hdg + Math.PI + camOrbit.yaw;
       const cx = f.x + Math.sin(back) * Math.cos(camOrbit.pitch) * dist;
       const cz = f.z - Math.cos(back) * Math.cos(camOrbit.pitch) * dist;
@@ -241,6 +242,7 @@
     start: startGame, restart, nextMission, setMission, toggleView,
     stageShot(name) { stageShot(name); },
     setCamOrbit(yaw, pitch) { camOrbit.yaw = yaw; camOrbit.pitch = pitch; },
+    setCamDist(d) { camDist = d; },
     freeze() { frozen = true; },
     unfreeze() { frozen = false; },
   };

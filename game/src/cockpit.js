@@ -37,13 +37,14 @@ function buildCockpit(camera) {
   const stby = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3),
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(stbyCv), transparent: true }));
   stby.position.set(0, -0.82, -1.86); stby.rotation.x = 0.25; rig.add(stby);
-  // Rangka kanopi: satu busur tipis di depan + tiang samping
+  // Rangka kanopi: satu busur tipis di depan + tiang samping (R5: tube
+  // 0.02 → 0.012 — strut hitam sebelumnya terlalu tebal di frame kokpit).
   const frameMat = new THREE.MeshPhongMaterial({ color: 0x2E343C, shininess: 20 });
-  const arch = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.02, 8, 24, Math.PI), frameMat);
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.012, 8, 24, Math.PI), frameMat);
   arch.position.set(0, -0.55, -2.3);
   rig.add(arch);
   for (const s of [-1, 1]) {
-    const side = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 6), frameMat);
+    const side = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 2.4, 6), frameMat);
     side.position.set(s * 2.32, 0.3, -2.3); side.rotation.z = s * 0.12; rig.add(side);
   }
   // Stick di tengah bawah (center stick Su-35) + throttle kiri.

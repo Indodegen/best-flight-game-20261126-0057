@@ -19,13 +19,15 @@ function stageShot(name) {
     M.message = 'GATE 8 · FINAL APPROACH RWY 09 · 0.28 KM'; M.messageTimer = 99;
   } else if (name === '2') {
     // Shot 2: kokpit, final approach runway 09, gear down, flaps land.
+    // R5: pesawat dimajukan (-700 → -560) & direndahkan (42 → 30) supaya
+    // angka "09" & threshold jauh lebih besar di frame.
     A.setMission(1);
     f = A.state;
-    Object.assign(f, { x: -700, y: 42, z: 6, heading: 90, pitch: -0.06, roll: 0.01, speed: 87, throttle: 0.46, flaps: 2, gear: true, fuel: 69, hull: 96, vs: -2.8 });
+    Object.assign(f, { x: -560, y: 30, z: 6, heading: 90, pitch: -0.06, roll: 0.01, speed: 87, throttle: 0.46, flaps: 2, gear: true, fuel: 69, hull: 96, vs: -2.8 });
     M.ringsPassed = 8; M.score = 11850; M.combo = 1;
     if (window.__arunikaWorld) window.__arunikaWorld.rings.forEach(r => { r.visible = false; });
     if (window.__arunikaView !== 'cockpit') A.toggleView();
-    M.message = 'LAND AT RWY 09 · GEAR DN · FLAPS LAND · 0.47 KM'; M.messageTimer = 99;
+    M.message = 'LAND AT RWY 09 · GEAR DN · FLAPS LAND · 0.30 KM'; M.messageTimer = 99;
   } else if (name === '3') {
     // Shot 3: badai malam, hujan, suar drop zone di depan.
     A.setMission(2);
@@ -47,6 +49,10 @@ function stageShot(name) {
         window.__arunikaWorld.boltGlow.position.set(f.x + 700, 500, f.z + 40);
         window.__arunikaWorld.boltGlow.visible = true;
       }
+      // R5: orbit kamera direndahkan (pitch 0.12 → -0.10) — pandangan lebih
+      // mendatar, horizon turun di frame, porsi salju bawah berkurang.
+      // Tekstur/warna salju TIDAK diubah, hanya framing.
+      if (A.setCamOrbit) A.setCamOrbit(0, -0.10);
     }
     M.message = 'OUTPOST BRAVO · GLACIER CAMP · 0.29 KM'; M.messageTimer = 99;
   } else if (name === '4') {
@@ -57,7 +63,10 @@ function stageShot(name) {
     A.setMission(3);
     f = A.state;
     Object.assign(f, { x: 1330, y: 16.5, z: -1060, heading: 90, pitch: 0, roll: 0, speed: 54, throttle: 0.1, flaps: 2, gear: true, fuel: 44, hull: 92 });
-    if (A.setCamOrbit) A.setCamOrbit(0.62, 0.20);
+    if (A.setCamOrbit) A.setCamOrbit(0.55, 0.14); // R5: pitch 0.17 → 0.14
+    // (kamera lebih tinggi malah mendorong pesawat turun di frame) +
+    // kamera chase dimundurkan 13 → 17 m supaya hidung utuh di frame.
+    if (A.setCamDist) A.setCamDist(17);
     M.score = 14850; M.elapsed = 168;
     M.sinkRate = -1.9; M.centerlinePct = 97; M.wireCaught = 2;
     M.finishDebrief(f, 'KAWAT #2 DITANGKAP DI CVN-07 ARUNIKA PADA 54 KT (FLARE +2.0°). SWEEP DRONE PENUH & CADANGAN BAHAN BAKAR DISIPLIN.');

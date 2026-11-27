@@ -298,14 +298,34 @@ function buildWorld(scene, sky) {
   W.lightning = new THREE.PointLight(0xC8D8FF, 0, 900);
   W.lightning.position.set(0, 300, 0);
   scene.add(W.lightning);
-  // Bolt kilat: zigzag PENDEK di langit (dibekukan di staging shot 3) +
-  // glow di pangkal — sebelumnya garis tipis vertikal sepanjang langit yang
-  // terbaca seperti goresan/retak layar.
-  const boltPts = [];
-  let bx = 0, by = 520;
-  for (let i = 0; i < 7; i++) { boltPts.push(new THREE.Vector3(bx, by, 0)); bx += (i % 2 === 0 ? 26 : -18); by -= 48; }
-  const boltGeo = new THREE.BufferGeometry().setFromPoints(boltPts);
-  W.bolt = new THREE.Line(boltGeo, new THREE.LineBasicMaterial({ color: 0xEAF2FF, transparent: true, opacity: 0.95 }));
+  // Bolt kilat BERCABANG (R5): kanal utama zigzag lebar + 2 cabang —
+  // sebelumnya garis tipis nyaris vertikal yang terbaca seperti goresan.
+  // Offset literal (bukan rng) agar urutan rng dunia tidak bergeser.
+  const boltMat = new THREE.LineBasicMaterial({ color: 0xEAF2FF, transparent: true, opacity: 0.95 });
+  const boltBranchMat = new THREE.LineBasicMaterial({ color: 0xC8DCFF, transparent: true, opacity: 0.85 });
+  function boltLine(pts, mat) {
+    return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p[0], p[1], p[2]))), mat);
+  }
+  W.bolt = new THREE.Group();
+  // Kanal utama: 13 titik, y 520 → 110, zigzag lateral ±80.
+  W.bolt.add(boltLine([
+    [0, 520, 0], [-58, 486, 6], [44, 452, -8], [-82, 418, 4], [30, 384, -6],
+    [-64, 350, 10], [78, 316, -4], [-40, 282, 8], [66, 248, -6], [-28, 214, 4],
+    [52, 180, -8], [-18, 146, 6], [8, 110, 0],
+  ], boltMat));
+  // Cabang 1: bercabang di titik ke-5 (30,384), menjalar ke kanan-bawah.
+  W.bolt.add(boltLine([
+    [30, 384, -6], [86, 352, 0], [52, 318, 6], [118, 284, -2], [96, 246, 4],
+  ], boltBranchMat));
+  // Cabang 2: bercabang di titik ke-9 (66,248), menjalar ke kiri-bawah.
+  W.bolt.add(boltLine([
+    [66, 248, -6], [6, 218, 0], [-52, 190, 6], [-24, 158, -2],
+  ], boltBranchMat));
+  // Glow kecil di titik cabang utama (anak grup, ikut posisi grup).
+  const forkGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture('rgba(230,240,255,0.9)', 'rgba(230,240,255,0)'), transparent: true, opacity: 0.6, depthWrite: false }));
+  forkGlow.scale.set(70, 70, 1);
+  forkGlow.position.set(30, 384, -6);
+  W.bolt.add(forkGlow);
   W.bolt.visible = false;
   scene.add(W.bolt);
   W.boltGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture('rgba(230,240,255,0.9)', 'rgba(230,240,255,0)'), transparent: true, opacity: 0.75, depthWrite: false }));
@@ -404,36 +424,110 @@ function buildWorld(scene, sky) {
     [-1700, 2400, 600, 520], [1500, 2600, 560, 480],
   ];
   function buildMountainMesh(mx, mz, mh, mr, seed) {
-    // Kerucut padat (48x10): displacement ridge deterministik, nol di dasar
-    // & puncak (siluet tetap menapak, puncak tetap tajam), tekstur PBR.
-    const geo = new THREE.ConeGeometry(mr, mh, 48, 10);
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const t = clamp((y + mh / 2) / mh, 0, 1);
-      const rr = Math.hypot(x, z);
-      if (rr > 0.01) {
-        const ridge = mnoise(x, z, seed) * Math.sin(Math.PI * t);
-        const k = 1 + 0.16 * ridge;
-        p.setX(i, x * k); p.setZ(i, z * k);
-        p.setY(i, y + mh * 0.02 * mnoise(z + 40, x - 30, seed * 1.7) * Math.sin(Math.PI * t));
+    // RIDGELINE asli (BufferGeometry custom, bukan kerucut): punggung
+    // memanjang (sumbu X lokal) dengan 3-5 puncak bergerigi yang tingginya
+    // bervariasi, lereng asimetris (satu sisi curam, satu landai), crest
+    // ber-noise + alur jurang, warna vertex strata + snow cap di atas
+    // snowline ber-noise. Tekstur PBR canvas mountainTextures dipakai lagi
+    // (UV v = fraksi ketinggian, seperti sebelumnya).
+    const r = mulberry32(Math.floor(seed * 1000) + 1107);
+    const p1 = r() * 6.28, p2 = r() * 6.28, p3 = r() * 6.28, p4 = r() * 6.28;
+    const nPeaks = 3 + Math.floor(r() * 3);
+    const pkT = [], pkH = [];
+    const mid = Math.floor(nPeaks / 2);
+    for (let k = 0; k < nPeaks; k++) {
+      pkT.push((k + 0.5) / nPeaks + (r() - 0.5) * 0.09);
+      // R5: gunung selatan — puncak samping hampir setinggi puncak tengah
+      // (0.78–0.98) supaya siluet dari timur jelas multi-puncak.
+      pkH.push(k === mid ? 1 : (mz > 0 ? 0.78 + r() * 0.2 : 0.55 + r() * 0.35));
+    }
+    function crestAt(u) {
+      let h;
+      if (u <= pkT[0]) h = pkH[0];
+      else if (u >= pkT[nPeaks - 1]) h = pkH[nPeaks - 1];
+      else {
+        let k = 0;
+        while (k < nPeaks - 2 && u > pkT[k + 1]) k++;
+        const t = clamp((u - pkT[k]) / (pkT[k + 1] - pkT[k]), 0, 1);
+        const s = t * t * (3 - 2 * t);
+        h = pkH[k] * (1 - s) + pkH[k + 1] * s;
+      }
+      // Ujung punggung meruncing (nose), bukan dinding tegak.
+      const edge = clamp(Math.min(u, 1 - u) / 0.14, 0, 1);
+      const taper = 0.3 + 0.7 * (edge * edge * (3 - 2 * edge));
+      // Gerigi crest: 3 harmonik noise deterministik. R5: gunung selatan
+      // digerigi 2.6x lebih kuat — kubah halus puncak tengah ikut bergerigi.
+      const jag = mz > 0 ? 2.6 : 1;
+      const nz = jag * (0.05 * Math.sin(u * 23.7 + p1) + 0.03 * Math.sin(u * 47.3 + p2) + 0.02 * Math.sin(u * 11.1 + p3));
+      return Math.max(0.05, h * taper + nz) * mh;
+    }
+    const NX = 56, NZ = 16;
+    const L = mr * 2.3; // panjang punggung ~ diameter kerucut lama
+    const posArr = [], uvArr = [], colArr = [], idx = [];
+    for (let i = 0; i <= NX; i++) {
+      const u = i / NX;
+      const crest = crestAt(u);
+      const wHalf = mr * 0.55 * (0.8 + 0.25 * Math.sin(u * 17.3 + p2) + 0.12 * Math.sin(u * 31.7 + p4));
+      for (let j = 0; j <= NZ; j++) {
+        const v = j / NZ;
+        const d = Math.abs(v - 0.5) * 2; // 0 di crest, 1 di tepi dasar
+        const steep = v < 0.5 ? 0.85 : 1.5; // lereng asimetris
+        let prof = Math.pow(1 - d, steep);
+        // Alur jurang vertikal: lekuk halus mengikuti lereng.
+        const gully = 0.10 * Math.abs(Math.sin(u * 41.0 + p1 + v * 6.0)) * Math.sin(Math.PI * Math.min(d * 1.4, 1));
+        prof *= (1 - gully);
+        const y = crest * prof;
+        posArr.push((u - 0.5) * L, y, (v - 0.5) * 2 * wHalf);
+        uvArr.push(u, clamp(y / mh, 0, 1));
+        // Warna vertex: strata batu + snow cap di atas snowline ber-noise.
+        const t = y / mh;
+        const snowline = 0.58 + 0.07 * Math.sin(u * 21.0 + p4) + 0.04 * Math.sin(v * 19.0 + p3);
+        const patch = Math.sin(u * 33.0 + p2) * Math.sin(v * 23.0 + p1);
+        let cr, cg, cb;
+        if (t > snowline + 0.03 || (t > snowline - 0.03 && patch > 0.25)) { cr = 0.96; cg = 0.98; cb = 1.0; }
+        else if (t < snowline - 0.05) {
+          const strata = 0.82 + 0.10 * Math.sin(y * 0.22 + u * 9.0);
+          cr = strata; cg = strata * 0.94; cb = strata * 0.88;
+        } else { const b = 0.5 + 0.5 * patch; cr = 0.88 + 0.08 * b; cg = 0.88 + 0.08 * b; cb = 0.88 + 0.06 * b; }
+        colArr.push(cr, cg, cb);
       }
     }
+    for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
+      const a = i * (NZ + 1) + j, b = (i + 1) * (NZ + 1) + j;
+      const c = (i + 1) * (NZ + 1) + j + 1, d = i * (NZ + 1) + j + 1;
+      idx.push(a, b, d, b, c, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
+    geo.setIndex(idx);
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, mtnMats[Math.abs(Math.floor(seed)) % 4]);
-    mesh.position.set(mx, mh / 2 - 30, mz);
+    const mat = mtnMats[Math.abs(Math.floor(seed)) % 4].clone();
+    mat.vertexColors = true;
+    const mesh = new THREE.Mesh(geo, mat);
+    // R5: gunung sisi selatan (kanan frame shot 1 — kamera melihat ke timur)
+    // dipaksa berorientasi utara-selatan: dari sudut end-on timur pun profil
+    // punggung multi-puncak terbaca, bukan satu kerucut.
+    const angle = mz > 0 ? Math.PI / 2 + (r() - 0.5) * 0.3 : r() * Math.PI;
+    mesh.rotation.y = angle;
+    mesh.userData.ridgeAngle = angle;
+    mesh.position.set(mx, -30, mz);
     return mesh;
   }
   W.mountains = [];
   mtnDefs.forEach(([mx, mz, mh, mr], i) => {
-    const cone = buildMountainMesh(mx, mz, mh, mr, i * 1.31 + 0.7);
-    scene.add(cone); W.mountains.push(cone);
-    // Sub-puncak: 2 ridge pendamping agar siluet tidak seperti piramida.
-    const sub1 = buildMountainMesh(mx + mr * 0.55, mz + mr * 0.3, mh * 0.62, mr * 0.55, i * 2.17 + 1.3);
-    sub1.position.y = mh * 0.31 - 30;
+    const ridge = buildMountainMesh(mx, mz, mh, mr, i * 1.31 + 0.7);
+    scene.add(ridge); W.mountains.push(ridge);
+    // Sub-puncak: ridge kecil di sepanjang garis punggung utama (memanjang
+    // ke kedua ujung nose), sejajar sumbu punggung, bukan kerucut pendamping.
+    const a = ridge.userData.ridgeAngle;
+    const dx = Math.cos(a), dz = -Math.sin(a);
+    const sub1 = buildMountainMesh(mx + dx * mr * 0.85, mz + dz * mr * 0.85, mh * 0.6, mr * 0.5, i * 2.17 + 1.3);
+    sub1.rotation.y = a + (rng() - 0.5) * 0.3;
     scene.add(sub1); W.mountains.push(sub1);
-    const sub2 = buildMountainMesh(mx - mr * 0.5, mz - mr * 0.35, mh * 0.5, mr * 0.45, i * 1.71 + 2.9);
-    sub2.position.y = mh * 0.25 - 30;
+    const sub2 = buildMountainMesh(mx - dx * mr * 0.85, mz - dz * mr * 0.85, mh * 0.5, mr * 0.45, i * 1.71 + 2.9);
+    sub2.rotation.y = a + (rng() - 0.5) * 0.3;
     scene.add(sub2); W.mountains.push(sub2);
   });
 

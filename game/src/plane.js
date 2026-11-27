@@ -10,7 +10,7 @@ function buildPlane(scene) {
   const under = new THREE.MeshPhongMaterial({ color: 0x5A6B7D, shininess: 55 });
   const dark = new THREE.MeshPhongMaterial({ color: 0x2E3842, shininess: 40 });
   const darker = new THREE.MeshPhongMaterial({ color: 0x232B33, shininess: 30 });
-  const glass = new THREE.MeshPhongMaterial({ color: 0x0E1A26, shininess: 160, specular: 0xBFE0FF });
+  const glass = new THREE.MeshPhongMaterial({ color: 0x0E1A26, shininess: 260, specular: 0xD8F0FF });
   const metal = new THREE.MeshPhongMaterial({ color: 0x6A7076, shininess: 90 });
 
   // Fuselage blended wing-body: badan lebar pipih + hidung meruncing (+z).
@@ -31,6 +31,14 @@ function buildPlane(scene) {
   // Kanopi gelap frameless khas Su-35 (bubble memanjang, tanpa frame tengah).
   const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 12), glass);
   canopy.scale.set(0.85, 0.62, 2.1); canopy.position.set(0, 0.82, 1.9); g.add(canopy);
+  // Streak highlight: pantulan langit di kanopi (bidang putih tipis di atas
+  // permukaan kanopi, sisi kiri) — kanopi tidak lagi hitam rata.
+  const streak = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 1.5),
+    new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.5, depthWrite: false }));
+  streak.position.set(-0.28, 1.30, 2.35); streak.rotation.set(-0.9, 0.15, 0.35); g.add(streak);
+  const streak2 = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.9),
+    new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.35, depthWrite: false }));
+  streak2.position.set(0.05, 1.31, 2.1); streak2.rotation.set(-0.9, 0.1, 0.3); g.add(streak2);
   const canopyBase = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.18, 3.2), top2);
   canopyBase.position.set(0, 0.52, 1.9); g.add(canopyBase);
   // LERX: leading-edge root extension — bidang segitiga pipih di pangkal sayap.
@@ -82,15 +90,37 @@ function buildPlane(scene) {
     const glow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 16),
       new THREE.MeshBasicMaterial({ color: 0xFF7A20, transparent: true, opacity: 0.2 }));
     glow.position.set(s * 0.62, 0.05, -4.62); glow.rotation.y = Math.PI; g.add(glow);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.6, 10),
-      new THREE.MeshBasicMaterial({ color: 0xFF9A30, transparent: true, opacity: 0.0 }));
-    flame.rotation.x = -Math.PI / 2; flame.position.set(s * 0.62, 0.05, -5.3); g.add(flame);
-    glows.push({ glow, flame });
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.7, 10),
+      new THREE.MeshBasicMaterial({ color: 0xFF8A20, transparent: true, opacity: 0.0 }));
+    flame.rotation.x = -Math.PI / 2; flame.position.set(s * 0.62, 0.05, -5.15); g.add(flame);
+    // Glow halo afterburner: sprite additive oranye di belakang nozzle —
+    // terbaca sebagai api dari chase cam, bukan hanya cakram di muka nozzle.
+    const abGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softTexture('rgba(255,170,60,0.95)', 'rgba(255,120,20,0)'),
+      transparent: true, opacity: 0, depthWrite: false }));
+    abGlow.scale.set(2.6, 2.6, 1); abGlow.position.set(s * 0.62, 0.05, -5.0); g.add(abGlow);
+    glows.push({ glow, flame, abGlow });
   }
   // Panel lines gelap di sayap + punggung.
   for (const s of [-1, 1]) {
     const line = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 2.2), dark);
     line.position.set(s * 3.0, -0.11, -0.35); line.rotation.y = s * 0.42; g.add(line);
+    // Garis chord sayap (2 per sayap, di permukaan atas sayap).
+    for (const [wx, wz] of [[2.6, -0.55], [4.3, -0.85]]) {
+      const wl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 1.9), dark);
+      wl.position.set(s * wx, -0.02, wz); wl.rotation.y = s * 0.42; g.add(wl);
+    }
+    // Garis stabilator + garis fin vertikal (di wajah luar fin).
+    const sl = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 1.2), dark);
+    sl.position.set(s * 2.1, 0.26, -3.55); sl.rotation.y = s * 0.5; g.add(sl);
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.5, 1.2), dark);
+    fl.position.set(s * 1.16, 1.1, -3.3); fl.rotation.z = -s * 0.26; fl.rotation.x = -0.28; g.add(fl);
+    // Garis panel punggung (spine) — 2 garis sejajar di atas fuselage.
+    const spl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 3.6), dark);
+    spl.position.set(s * 0.3, 0.92, -1.2); g.add(spl);
+    // Garis panel hidung (di sisi fuselage depan).
+    const nl = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 1.6), dark);
+    nl.position.set(s * 0.95, 0.35, 3.6); g.add(nl);
   }
   // Roda (gear) — terlihat saat gear down; tinggi roda local y ≈ -1.85.
   const gear = new THREE.Group();
@@ -125,10 +155,11 @@ function buildPlane(scene) {
   scene.add(g);
   function setAfterburner(t) {
     const k = clamp(t, 0, 1);
-    for (const { glow, flame } of glows) {
-      glow.material.opacity = 0.15 + k * 0.75;
-      flame.material.opacity = k > 0.55 ? (k - 0.55) * 1.6 : 0;
-      flame.scale.set(1, 1, 0.6 + k * 0.9);
+    for (const { glow, flame, abGlow } of glows) {
+      glow.material.opacity = 0.25 + k * 0.75;
+      flame.material.opacity = k > 0.4 ? (k - 0.4) * 1.1 : 0;
+      flame.scale.set(1, 1, 0.5 + k * 0.7);
+      if (abGlow) abGlow.material.opacity = k > 0.4 ? (k - 0.4) * 0.9 : 0;
     }
   }
   return { group: g, gear, setAfterburner };
